@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>照片水印与边框工具</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #1a1a2e;
+  color: #e0e0e0;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 20px;
+}
+
+.app {
+  width: 100%;
+  max-width: 1140px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+h1 {
+  text-align: center;
+  font-size: 24px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 1px;
+}
+
+.main {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 20px;
+}
+
+@media (max-width: 800px) {
+  .main { grid-template-columns: 1fr; }
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.section {
+  background: #16213e;
+  border-radius: 12px;
+  padding: 16px;
+  border: 1px solid #0f3460;
+}
+
+.section-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #7b8cde;
+  margin-bottom: 10px;
+}
+
+.upload-zone {
+  border: 2px dashed #0f3460;
+  border-radius: 10px;
+  padding: 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+
+.upload-zone:hover { border-color: #4f6ef7; background: rgba(79,110,247,0.05); }
+.upload-zone.has-image { border-style: solid; border-color: #4f6ef7; }
+
+.upload-zone input { display: none; }
+
+.upload-zone .icon { font-size: 32px; margin-bottom: 6px; }
+.upload-zone .text { font-size: 13px; color: #888; }
+
+.brand-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  max-height: 256px;
+  overflow-y: auto;
+}
+
+.brand-grid::-webkit-scrollbar { width: 4px; }
+.brand-grid::-webkit-scrollbar-thumb { background: #0f3460; border-radius: 2px; }
+
+.brand-btn {
+  padding: 8px 10px;
+  border: 1px solid #0f3460;
+  border-radius: 8px;
+  background: #1a1a2e;
+  color: #ccc;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-btn:hover { border-color: #4f6ef7; color: #fff; }
+.brand-btn.active { border-color: #4f6ef7; background: rgba(79,110,247,0.15); color: #fff; }
+
+.frame-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.frame-grid::-webkit-scrollbar { width: 4px; }
+.frame-grid::-webkit-scrollbar-thumb { background: #0f3460; border-radius: 2px; }
+
+.frame-btn {
+  padding: 6px 4px;
+  border: 1px solid #0f3460;
+  border-radius: 8px;
+  background: #1a1a2e;
+  color: #ccc;
+  font-size: 11px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s;
+}
+
+.frame-btn:hover { border-color: #4f6ef7; color: #fff; }
+.frame-btn.active { border-color: #4f6ef7; background: rgba(79,110,247,0.15); color: #fff; }
+
+.control-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.control-row label { font-size: 13px; color: #aaa; }
+
+.control-row input[type="range"] {
+  width: 120px;
+  accent-color: #4f6ef7;
+}
+
+.control-row input[type="color"] {
+  width: 32px;
+  height: 28px;
+  border: 1px solid #0f3460;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #aaa;
+  margin-top: 8px;
+}
+
+.check-row input[type="checkbox"] {
+  accent-color: #4f6ef7;
+  width: 16px;
+  height: 16px;
+}
+
+.hint {
+  font-size: 11px;
+  color: #556;
+  margin-top: 4px;
+}
+
+/* Preview */
+.preview-section {
+  background: #16213e;
+  border-radius: 12px;
+  padding: 20px;
+  border: 1px solid #0f3460;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  min-height: 400px;
+}
+
+.preview-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  flex: 1;
+  min-height: 340px;
+  background: repeating-conic-gradient(#2a2a4a 0% 25%, #222 0% 50%) 50% / 20px 20px;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: default;
+}
+
+.preview-container img {
+  max-width: 100%;
+  max-height: 62vh;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+.preview-placeholder {
+  color: #666;
+  font-size: 14px;
+  text-align: center;
+}
+
+/* Draggable watermark overlay */
+.wm-overlay {
+  position: absolute;
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  z-index: 10;
+  min-width: 40px;
+  min-height: 20px;
+  border: 1px dashed rgba(255,255,255,0.35);
+  border-radius: 4px;
+  transition: border-color 0.15s;
+}
+
+.wm-overlay:hover,
+.wm-overlay.dragging { border-color: rgba(255,255,255,0.7); }
+
+.wm-overlay-label {
+  font-size: 11px;
+  color: rgba(255,255,255,0.7);
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 2px 4px;
+  background: rgba(0,0,0,0.4);
+  border-radius: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+
+.wm-resize-handle {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  bottom: -8px;
+  right: -8px;
+  cursor: nwse-resize;
+  background: #4f6ef7;
+  border: 2px solid #fff;
+  border-radius: 3px;
+  z-index: 11;
+  transition: transform 0.1s;
+}
+
+.wm-resize-handle:hover { transform: scale(1.2); }
+
+.actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.btn {
+  padding: 10px 24px;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-primary { background: #4f6ef7; color: #fff; }
+.btn-primary:hover { background: #3d5bef; }
+
+.btn-outline {
+  background: transparent;
+  border: 1px solid #0f3460;
+  color: #ccc;
+}
+
+.btn-outline:hover { border-color: #4f6ef7; color: #fff; }
+
+.info-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #666;
+  margin-top: 4px;
+  width: 100%;
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <h1>&#x1F4F7; 照片水印与边框工具</h1>
+
+  <div class="main">
+    <div class="sidebar">
+      <div class="section">
+        <div class="section-title">&#x1F4C1; 上传照片</div>
+        <label class="upload-zone" id="uploadZone">
+          <input type="file" id="fileInput" accept="image/*">
+          <div class="icon">&#x1F4E4;</div>
+          <div class="text" id="uploadText">点击或拖拽上传照片</div>
+        </label>
+      </div>
+
+      <div class="section">
+        <div class="section-title">&#x1F4F8; 相机品牌</div>
+        <div class="brand-grid" id="brandGrid"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">&#x1F5BC;&#xFE0F; 边框比例</div>
+        <div class="frame-grid" id="frameGrid"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">&#x2699;&#xFE0F; 设置</div>
+        <div class="control-row">
+          <label>边框宽度</label>
+          <input type="range" id="borderWidth" min="2" max="80" value="20" step="2">
+        </div>
+        <div class="control-row">
+          <label>边框颜色</label>
+          <input type="color" id="borderColor" value="#ffffff">
+        </div>
+        <div class="control-row">
+          <label>水印透明度</label>
+          <input type="range" id="wmOpacity" min="10" max="100" value="85" step="5">
+        </div>
+        <div class="control-row">
+          <label>水印大小</label>
+          <input type="range" id="wmSize" min="20" max="150" value="50" step="5">
+        </div>
+        <div class="check-row">
+          <input type="checkbox" id="showExif" checked>
+          <label>显示拍摄参数</label>
+        </div>
+        <div class="hint" style="margin-top:10px;">&#x1F4A1; 提示：在预览图上直接拖动水印调整位置，拖动蓝色手柄调整大小</div>
+      </div>
+    </div>
+
+    <div class="preview-section">
+      <div class="preview-container" id="previewContainer">
+        <div class="preview-placeholder">上传照片后在此预览</div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-outline" id="resetBtn">&#x1F504; 重置</button>
+        <button class="btn btn-primary" id="downloadBtn">&#x2B07; 下载图片</button>
+      </div>
+      <div class="info-row" id="infoRow"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const BRANDS = [
+  { id: 'canon',      name: 'Canon',           color: '#cc0000', font: 'bold 42px Georgia, serif', sub: 'EOS R5   1/200s f/2.8 ISO 100' },
+  { id: 'nikon',      name: 'Nikon',           color: '#ffd700', font: 'bold italic 40px Arial, sans-serif', sub: 'Z 9   1/500s f/4 ISO 200' },
+  { id: 'sony',       name: 'SONY α',    color: '#ff6600', font: 'bold 38px Arial, sans-serif', sub: 'α7R V   1/320s f/2.8 ISO 100' },
+  { id: 'fujifilm',   name: 'FUJIFILM',        color: '#2e8b2e', font: 'bold 36px "Courier New", monospace', sub: 'X-T5   1/250s f/5.6 ISO 400' },
+  { id: 'leica',      name: 'Leica',           color: '#ba0c2f', font: 'bold italic 40px "Times New Roman", serif', sub: 'M11   1/1000s f/2.0 ISO 200' },
+  { id: 'ricoh',      name: 'RICOH',           color: '#cc0033', font: 'bold 38px Arial, sans-serif', sub: 'GR III   1/250s f/2.8 ISO 200' },
+  { id: 'hasselblad', name: 'HASSELBLAD',      color: '#8c8c8c', font: 'bold 34px Arial, sans-serif', sub: 'X2D 100C   1/125s f/8 ISO 100' },
+  { id: 'lumix',      name: 'LUMIX',           color: '#d4af37', font: 'bold 40px Arial, sans-serif', sub: 'S5 II   1/200s f/4 ISO 400' },
+  { id: 'olympus',    name: 'OLYMPUS',         color: '#1a3f8a', font: 'bold 38px Arial, sans-serif', sub: 'OM-1   1/500s f/5.6 ISO 800' },
+  { id: 'pentax',     name: 'PENTAX',          color: '#8b0000', font: 'bold 38px "Times New Roman", serif', sub: 'K-1 II   1/250s f/8 ISO 200' },
+  { id: 'gopro',      name: 'GoPro',           color: '#00aaff', font: 'bold 42px Arial, sans-serif', sub: 'HERO12   1/2000s f/2.8 ISO 100' },
+  { id: 'dji',        name: 'DJI',             color: '#555555', font: 'bold 38px Arial, sans-serif', sub: 'Mavic 3   1/2000s f/2.8 ISO 100' },
+  { id: 'iphone',     name: 'Shot on iPhone',  color: '#ffffff', font: '300 34px "Helvetica Neue", sans-serif', sub: 'iPhone 15 Pro Max   24mm f/1.78 ISO 80' },
+  { id: 'samsung',    name: 'SAMSUNG',         color: '#3c6ef5', font: 'bold 38px Arial, sans-serif', sub: 'Galaxy S24 Ultra   1/120s f/1.7 ISO 50' },
+  { id: 'huawei',     name: 'HUAWEI',          color: '#cf0a2c', font: 'bold 38px Arial, sans-serif', sub: 'P60 Pro   1/200s f/1.4 ISO 100' },
+  { id: 'xiaomi',     name: 'Xiaomi',          color: '#ff6900', font: 'bold 36px Arial, sans-serif', sub: '14 Ultra   1/250s f/1.6 ISO 50' },
+];
+
+const FRAMES = [
+  { id: '1:1',   label: '1:1 方形',    ratio: [1, 1] },
+  { id: '3:2',   label: '3:2 全画幅',  ratio: [3, 2] },
+  { id: '2:3',   label: '2:3 竖幅',    ratio: [2, 3] },
+  { id: '4:3',   label: '4:3 M4/3',             ratio: [4, 3] },
+  { id: '3:4',   label: '3:4 竖幅',    ratio: [3, 4] },
+  { id: '16:9',  label: '16:9 宽屏',   ratio: [16, 9] },
+  { id: '9:16',  label: '9:16 竖屏',   ratio: [9, 16] },
+  { id: '5:4',   label: '5:4 大画幅',  ratio: [5, 4] },
+  { id: '4:5',   label: '4:5 竖幅',    ratio: [4, 5] },
+  { id: '2:1',   label: '2:1 全景',    ratio: [2, 1] },
+  { id: '3:1',   label: '3:1 超宽',    ratio: [3, 1] },
+  { id: '6:7',   label: '6:7 中画幅',  ratio: [6, 7] },
+  { id: '1.85',  label: '1.85:1 电影', ratio: [1.85, 1] },
+  { id: '2.35',  label: '2.35:1 宽银幕', ratio: [2.35, 1] },
+];
+
+let state = {
+  image: null,
+  brand: 'canon',
+  frame: '3:2',
+  borderWidth: 20,
+  borderColor: '#ffffff',
+  wmOpacity: 85,
+  wmSize: 50,
+  wmPosX: 0.88,
+  wmPosY: 0.85,
+  showExif: true,
+};
+
+const fileInput = document.getElementById('fileInput');
+const uploadZone = document.getElementById('uploadZone');
+const uploadText = document.getElementById('uploadText');
+const previewContainer = document.getElementById('previewContainer');
+const infoRow = document.getElementById('infoRow');
+
+// ---- Init UI ----
+function initUI() {
+  const brandGrid = document.getElementById('brandGrid');
+  BRANDS.forEach(b => {
+    const btn = document.createElement('button');
+    btn.className = 'brand-btn' + (b.id === state.brand ? ' active' : '');
+    btn.textContent = b.name;
+    btn.style.borderLeftColor = b.color;
+    btn.style.borderLeftWidth = '3px';
+    btn.onclick = () => { state.brand = b.id; updateBrandActive(); render(); };
+    brandGrid.appendChild(btn);
+  });
+
+  const frameGrid = document.getElementById('frameGrid');
+  FRAMES.forEach(f => {
+    const btn = document.createElement('button');
+    btn.className = 'frame-btn' + (f.id === state.frame ? ' active' : '');
+    btn.textContent = f.label;
+    btn.onclick = () => { state.frame = f.id; render(); updateFrameActive(); };
+    frameGrid.appendChild(btn);
+  });
+}
+
+function updateBrandActive() {
+  document.querySelectorAll('.brand-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', BRANDS[i].id === state.brand);
+  });
+}
+
+function updateFrameActive() {
+  document.querySelectorAll('.frame-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', FRAMES[i].id === state.frame);
+  });
+}
+
+// ---- Image loading ----
+uploadZone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => { if (e.target.files[0]) loadImage(e.target.files[0]); });
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.style.borderColor = '#4f6ef7'; });
+uploadZone.addEventListener('dragleave', () => { uploadZone.style.borderColor = ''; });
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.style.borderColor = '';
+  if (e.dataTransfer.files[0]) loadImage(e.dataTransfer.files[0]);
+});
+
+function loadImage(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      state.image = img;
+      uploadZone.classList.add('has-image');
+      uploadText.textContent = file.name;
+      render();
+      infoRow.textContent = `${img.width} × ${img.height} px`;
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ---- Canvas metrics helpers ----
+function getCanvasMetrics() {
+  const img = state.image;
+  const frame = FRAMES.find(f => f.id === state.frame);
+  const [rw, rh] = frame.ratio;
+  const imgRatio = img.width / img.height;
+  const frameRatio = rw / rh;
+
+  let drawW, drawH, offsetX, offsetY;
+  if (imgRatio > frameRatio) {
+    drawH = img.height;
+    drawW = img.height * frameRatio;
+    offsetX = (img.width - drawW) / 2;
+    offsetY = 0;
+  } else {
+    drawW = img.width;
+    drawH = img.width / frameRatio;
+    offsetX = 0;
+    offsetY = (img.height - drawH) / 2;
+  }
+
+  const bw = (state.borderWidth / 100) * Math.min(drawW, drawH);
+  return { drawW, drawH, offsetX, offsetY, bw, canvasW: drawW + bw * 2, canvasH: drawH + bw * 2 };
+}
+
+// ---- Rendering engine ----
+function render() {
+  if (!state.image) return;
+
+  const img = state.image;
+  const m = getCanvasMetrics();
+  const brand = BRANDS.find(b => b.id === state.brand);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = m.canvasW;
+  canvas.height = m.canvasH;
+  const ctx = canvas.getContext('2d');
+
+  // Border background
+  ctx.fillStyle = state.borderColor;
+  ctx.fillRect(0, 0, m.canvasW, m.canvasH);
+
+  // Cropped image
+  ctx.drawImage(img, m.offsetX, m.offsetY, m.drawW, m.drawH, m.bw, m.bw, m.drawW, m.drawH);
+
+  // Brand watermark
+  drawWatermark(ctx, brand, m);
+
+  // Preview
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+  let previewImg = previewContainer.querySelector('img');
+  if (!previewImg) {
+    previewImg = document.createElement('img');
+    previewContainer.innerHTML = '';
+    previewContainer.appendChild(previewImg);
+  }
+  previewImg.src = dataUrl;
+  previewImg.onload = () => updateOverlay();
+
+  canvas._dataUrl = dataUrl;
+  canvas._filename = `photo_${brand.id}_${state.frame.replace(':', 'x')}.jpg`;
+  previewContainer._canvas = canvas;
+
+  // Show overlay after image loads
+  setTimeout(updateOverlay, 50);
+}
+
+function drawWatermark(ctx, brand, m) {
+  const posX = state.wmPosX;
+  const posY = state.wmPosY;
+  const sizeScale = state.wmSize / 50;
+
+  ctx.save();
+  ctx.globalAlpha = state.wmOpacity / 100;
+
+  const fontSize = m.drawW * 0.045 * sizeScale;
+  const subSize = fontSize * 0.35;
+  const wmEstWidth = m.drawW * 0.45 * sizeScale;
+  const wmEstHeight = fontSize * (state.showExif ? 1.6 : 1.2);
+
+  // Map percentage position to canvas pixel coordinates (clamped so watermark stays inside)
+  const wx = m.bw + (m.drawW - wmEstWidth) * posX;
+  const wy = m.bw + (m.drawH - wmEstHeight) * posY;
+
+  ctx.textBaseline = 'top';
+
+  if (brand.id === 'leica') {
+    const dotR = fontSize * 0.32;
+    ctx.fillStyle = '#cc0000';
+    ctx.beginPath();
+    ctx.arc(wx + dotR, wy + dotR, dotR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = brand.color;
+    ctx.font = brand.font.replace(/\d+px/, Math.round(fontSize * 1.1) + 'px');
+    ctx.fillText(brand.name, wx + dotR * 2.5, wy);
+  } else if (brand.id === 'iphone') {
+    ctx.fillStyle = brand.color;
+    ctx.font = brand.font.replace(/\d+px/, Math.round(fontSize * 0.9) + 'px');
+    ctx.fillText('', wx, wy);
+    ctx.fillText('Shot on iPhone', wx, wy + fontSize * 0.9);
+  } else if (brand.id === 'hasselblad') {
+    ctx.fillStyle = brand.color;
+    ctx.font = 'bold ' + Math.round(fontSize * 2.2) + 'px "Times New Roman", serif';
+    ctx.fillText('H', wx, wy + fontSize * 0.3);
+    ctx.font = brand.font.replace(/\d+px/, Math.round(fontSize * 0.85) + 'px');
+    ctx.fillText('HASSELBLAD', wx + fontSize * 1.2, wy + fontSize * 0.5);
+  } else if (brand.id === 'sony') {
+    ctx.fillStyle = brand.color;
+    ctx.font = 'bold ' + Math.round(fontSize * 1.6) + 'px "Times New Roman", serif';
+    ctx.fillText('α', wx, wy);
+    ctx.font = brand.font.replace(/\d+px/, Math.round(fontSize * 0.8) + 'px');
+    ctx.fillText('SONY', wx + fontSize * 1.1, wy + fontSize * 0.4);
+  } else if (brand.id === 'canon') {
+    ctx.fillStyle = brand.color;
+    ctx.font = brand.font.replace(/\d+px/, Math.round(fontSize * 1.2) + 'px');
+    ctx.fillText(brand.name, wx, wy);
+  } else if (brand.id === 'nikon') {
+    ctx.fillStyle = '#1a1a1a';
+    ctx.fillRect(wx - fontSize * 0.1, wy - fontSize * 0.1, fontSize * 0.55, fontSize * 1.25);
+    ctx.fillStyle = brand.color;
+    ctx.font = brand.font.replace(/\d+px/, Math.round(fontSize * 1.2) + 'px');
+    ctx.fillText(brand.name, wx + fontSize * 0.65, wy);
+  } else {
+    ctx.fillStyle = brand.color;
+    ctx.font = brand.font.replace(/\d+px/, Math.round(fontSize) + 'px');
+    ctx.fillText(brand.name, wx, wy);
+  }
+
+  if (state.showExif) {
+    ctx.fillStyle = brand.color;
+    ctx.font = (brand.id === 'iphone' ? '300 ' : '') + Math.round(subSize) + 'px ' +
+      (brand.font.includes('monospace') ? '"Courier New", monospace' : 'Arial, sans-serif');
+    ctx.fillText(brand.sub, wx, wy + fontSize * 1.25);
+  }
+
+  ctx.restore();
+}
+
+// ---- Draggable overlay ----
+let overlayEl = null;
+let overlayLabel = null;
+let resizeHandle = null;
+let dragState = null;
+
+function getOrCreateOverlay() {
+  if (overlayEl) return;
+  overlayEl = document.createElement('div');
+  overlayEl.className = 'wm-overlay';
+  overlayLabel = document.createElement('div');
+  overlayLabel.className = 'wm-overlay-label';
+  overlayEl.appendChild(overlayLabel);
+  resizeHandle = document.createElement('div');
+  resizeHandle.className = 'wm-resize-handle';
+  overlayEl.appendChild(resizeHandle);
+  previewContainer.appendChild(overlayEl);
+  bindOverlayEvents();
+}
+
+function removeOverlay() {
+  if (overlayEl) { overlayEl.remove(); overlayEl = null; overlayLabel = null; resizeHandle = null; dragState = null; }
+}
+
+function getPreviewImageRect() {
+  const img = previewContainer.querySelector('img');
+  if (!img) return null;
+  const containerRect = previewContainer.getBoundingClientRect();
+  const imgRect = img.getBoundingClientRect();
+  return {
+    left: imgRect.left - containerRect.left,
+    top: imgRect.top - containerRect.top,
+    width: imgRect.width,
+    height: imgRect.height,
+  };
+}
+
+function updateOverlay() {
+  const imgRect = getPreviewImageRect();
+  if (!imgRect || !state.image) { removeOverlay(); return; }
+  getOrCreateOverlay();
+
+  const m = getCanvasMetrics();
+  const brand = BRANDS.find(b => b.id === state.brand);
+
+  // The overlay represents the watermark on the preview.
+  // Map percentage -> image display coords
+  const sizeScale = state.wmSize / 50;
+  const ow = imgRect.width * 0.4 * sizeScale;
+  const oh = imgRect.height * 0.08 * sizeScale;
+  const ox = imgRect.left + (imgRect.width - ow) * state.wmPosX;
+  const oy = imgRect.top + (imgRect.height - oh) * state.wmPosY;
+
+  overlayEl.style.left = ox + 'px';
+  overlayEl.style.top = oy + 'px';
+  overlayEl.style.width = ow + 'px';
+  overlayEl.style.height = oh + 'px';
+  overlayEl.style.display = '';
+
+  const wmText = state.showExif ? brand.name + '\n' + brand.sub : brand.name;
+  overlayLabel.textContent = wmText;
+  overlayLabel.style.color = brand.color;
+  overlayLabel.style.fontSize = Math.max(8, oh * 0.35) + 'px';
+  overlayLabel.style.opacity = state.wmOpacity / 100;
+}
+
+function bindOverlayEvents() {
+  overlayEl.addEventListener('mousedown', onDragStart);
+  overlayEl.addEventListener('touchstart', onDragStart, { passive: false });
+  resizeHandle.addEventListener('mousedown', onResizeStart);
+  resizeHandle.addEventListener('touchstart', onResizeStart, { passive: false });
+}
+
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+function onDragStart(e) {
+  if (e.target === resizeHandle) return;
+  e.preventDefault();
+  const imgRect = getPreviewImageRect();
+  if (!imgRect) return;
+
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+  const overlayRect = overlayEl.getBoundingClientRect();
+  dragState = {
+    type: 'move',
+    startCX: clientX,
+    startCY: clientY,
+    startLeft: parseFloat(overlayEl.style.left),
+    startTop: parseFloat(overlayEl.style.top),
+    imgRect,
+    overlayW: overlayRect.width,
+    overlayH: overlayRect.height,
+  };
+  overlayEl.classList.add('dragging');
+
+  document.addEventListener('mousemove', onDragMove);
+  document.addEventListener('mouseup', onDragEnd);
+  document.addEventListener('touchmove', onDragMove, { passive: false });
+  document.addEventListener('touchend', onDragEnd);
+}
+
+function onResizeStart(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  const imgRect = getPreviewImageRect();
+  if (!imgRect) return;
+
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+  const overlayRect = overlayEl.getBoundingClientRect();
+  dragState = {
+    type: 'resize',
+    startCX: clientX,
+    startCY: clientY,
+    startW: overlayRect.width,
+    startH: overlayRect.height,
+    imgRect,
+  };
+  overlayEl.classList.add('dragging');
+
+  document.addEventListener('mousemove', onDragMove);
+  document.addEventListener('mouseup', onDragEnd);
+  document.addEventListener('touchmove', onDragMove, { passive: false });
+  document.addEventListener('touchend', onDragEnd);
+}
+
+function onDragMove(e) {
+  if (!dragState) return;
+  e.preventDefault();
+
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  const dx = clientX - dragState.startCX;
+  const dy = clientY - dragState.startCY;
+
+  if (dragState.type === 'move') {
+    const newLeft = clamp(dragState.startLeft + dx, dragState.imgRect.left, dragState.imgRect.left + dragState.imgRect.width - dragState.overlayW);
+    const newTop = clamp(dragState.startTop + dy, dragState.imgRect.top, dragState.imgRect.top + dragState.imgRect.height - dragState.overlayH);
+
+    overlayEl.style.left = newLeft + 'px';
+    overlayEl.style.top = newTop + 'px';
+
+    // Update state percentages
+    state.wmPosX = (newLeft - dragState.imgRect.left) / (dragState.imgRect.width - dragState.overlayW);
+    state.wmPosY = (newTop - dragState.imgRect.top) / (dragState.imgRect.height - dragState.overlayH);
+    if (isNaN(state.wmPosX)) state.wmPosX = 0;
+    if (isNaN(state.wmPosY)) state.wmPosY = 0;
+  } else if (dragState.type === 'resize') {
+    const newW = Math.max(40, dragState.startW + dx);
+    const ratio = dragState.startH / dragState.startW;
+    const newH = newW * ratio;
+
+    const curLeft = parseFloat(overlayEl.style.left);
+    const curTop = parseFloat(overlayEl.style.top);
+
+    overlayEl.style.width = newW + 'px';
+    overlayEl.style.height = newH + 'px';
+
+    // Map size back to wmSize
+    const sizeScale = newW / (dragState.imgRect.width * 0.4);
+    state.wmSize = clamp(Math.round(sizeScale * 50), 20, 150);
+    document.getElementById('wmSize').value = state.wmSize;
+
+    // Recalculate position percentages with new size
+    state.wmPosX = (curLeft - dragState.imgRect.left) / (dragState.imgRect.width - newW);
+    state.wmPosY = (curTop - dragState.imgRect.top) / (dragState.imgRect.height - newH);
+    if (isNaN(state.wmPosX)) state.wmPosX = 0;
+    if (isNaN(state.wmPosY)) state.wmPosY = 0;
+
+    // Update overlay label size
+    overlayLabel.style.fontSize = Math.max(8, newH * 0.35) + 'px';
+  }
+}
+
+function onDragEnd() {
+  overlayEl.classList.remove('dragging');
+  dragState = null;
+  document.removeEventListener('mousemove', onDragMove);
+  document.removeEventListener('mouseup', onDragEnd);
+  document.removeEventListener('touchmove', onDragMove);
+  document.removeEventListener('touchend', onDragEnd);
+
+  // Re-render canvas with new position/size
+  render();
+}
+
+// Handle container resize / image load — update overlay position
+window.addEventListener('resize', () => { if (state.image) updateOverlay(); });
+
+// ---- Download ----
+document.getElementById('downloadBtn').addEventListener('click', () => {
+  if (!previewContainer._canvas) return;
+  const canvas = previewContainer._canvas;
+  const link = document.createElement('a');
+  link.download = canvas._filename;
+  link.href = canvas._dataUrl;
+  link.click();
+});
+
+// ---- Reset ----
+document.getElementById('resetBtn').addEventListener('click', () => {
+  state.image = null;
+  state.wmPosX = 0.88;
+  state.wmPosY = 0.85;
+  state.wmSize = 50;
+  uploadZone.classList.remove('has-image');
+  uploadText.textContent = '点击或拖拽上传照片';
+  fileInput.value = '';
+  previewContainer.innerHTML = '<div class="preview-placeholder">上传照片后在此预览</div>';
+  previewContainer._canvas = null;
+  removeOverlay();
+  infoRow.textContent = '';
+  document.getElementById('wmSize').value = 50;
+});
+
+// ---- Control bindings ----
+document.getElementById('borderWidth').addEventListener('input', function() {
+  state.borderWidth = parseInt(this.value);
+  render();
+});
+
+document.getElementById('borderColor').addEventListener('input', function() {
+  state.borderColor = this.value;
+  render();
+});
+
+document.getElementById('wmOpacity').addEventListener('input', function() {
+  state.wmOpacity = parseInt(this.value);
+  render();
+});
+
+document.getElementById('wmSize').addEventListener('input', function() {
+  state.wmSize = parseInt(this.value);
+  render();
+});
+
+document.getElementById('showExif').addEventListener('change', function() {
+  state.showExif = this.checked;
+  render();
+});
+
+// ---- Init ----
+initUI();
+</script>
+
+</body>
+</html>
